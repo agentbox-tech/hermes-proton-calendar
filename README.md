@@ -63,5 +63,4 @@ or run `~/.hermes/bin/proton calendar settings calendars list --output json --no
 
 ## License
 
-MIT — see [LICENSE](LICENSE). (Carries no code from hermes-proton or
-proton-cli; it wraps the proton-cli binary as an external process.)
+MIT — see [LICENSE](LICENSE).
