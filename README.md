@@ -3,9 +3,6 @@
 A Proton Calendar tool for Hermes — one tool, `proton_calendar`, five
 actions: `calendars`, `list`, `get` (reads) and `create`, `delete` (mutations).
 
-Built after hermes-proton was uninstalled: same safety design, fixed against
-its two shipped defects, hard-pinned to the CLI it works with.
-
 ## Boundaries (hard)
 
 - **Calendar only.** No mail, drive, contacts or pass surface exists in this
