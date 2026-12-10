@@ -26,17 +26,6 @@ silent CLI drift is exactly what killed hermes-proton.
 To upgrade the CLI: run `proton <cmd> --help` for every command in
 `__init__.py`, adjust this plugin, run the test suite, then bump the pin.
 
-## Contract facts (why it looks like this)
-
-Lessons from hermes-proton's failure, verified against the harness:
-
-- The tool schema must use the OpenAI **`parameters`** key. The harness passes
-  the schema dict through to the model API as-is; an Anthropic-style
-  `input_schema` key produces a function with no arguments.
-- The dispatcher calls **`handler(args_dict, **context_kwargs)`** — one
-  positional dict. A `**kw`-only handler TypeErrors on every call.
-- User plugins need relative imports (`from . import client`).
-
 ## Install
 
 ```bash
