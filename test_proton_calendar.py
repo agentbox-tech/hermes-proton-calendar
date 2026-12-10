@@ -74,6 +74,7 @@ def test_schema_shape():
     actions = props["action"]["enum"]
     expect(actions == ["calendars", "list", "get", "create", "delete"], "action enum exact")
     expect(not {"send", "upload", "trash", "download"} & set(actions), "no mutating mail/drive actions")
+    expect("keyword" not in props, "no keyword param (CLI keyword search is slow and unreliable)")
 
 
 def test_handler_signature():
@@ -109,19 +110,21 @@ def test_calendars_command():
     reset()
     pc._handle_proton_calendar({"action": "calendars"})
     argv = main_argv()
-    expect(argv[1:5] == ["calendar", "settings", "calendars", "list"],
+    idx = argv.index("calendar")
+    expect(argv[idx:idx + 4] == ["calendar", "settings", "calendars", "list"],
            "calendars uses 'calendar settings calendars list'")
     expect("--output" in argv and "--no-input" in argv, "json + no-input flags appended")
+    expect(argv.index("--output") < idx, "global flags precede the subcommand")
 
 
 def test_list_flag_mapping():
     reset()
     pc._handle_proton_calendar({"action": "list", "after": "2026-03-02",
-                                "before": "2026-03-09", "keyword": "gym"})
+                                "before": "2026-03-09"})
     argv = main_argv()
     expect("--after" in argv and "--before" in argv, "list maps to --after/--before")
     expect("--start" not in argv and "--end" not in argv, "no legacy --start/--end flags")
-    expect(argv[argv.index("--keyword") + 1] == "gym", "keyword passes through")
+    expect("--keyword" not in argv, "keyword never reaches the CLI")
 
 
 def test_create_gating():
@@ -166,13 +169,19 @@ def test_delete_gating_and_safety():
     out = json.loads(pc._handle_proton_calendar({"action": "delete", "refs": ["abc123"]}))
     argv = main_argv()
     expect("--dry-run" in argv and "--yes" not in argv, "delete defaults to --dry-run")
-    expect(argv[-3:] == ["--", "abc123", "--output"] or "--" in argv, "refs passed after --")
+    # Regression: the gate flag must precede the "--" separator. Appended
+    # after it, the CLI swallows it as a second positional ref and the
+    # "preview" call becomes a real delete attempt that hangs.
+    expect(argv.index("--dry-run") < argv.index("--"), "dry-run gate precedes -- separator")
+    sep = argv.index("--")
+    expect(argv[sep + 1:] == ["abc123"], "refs are the only positionals")
 
     reset(route=lambda argv: FakeProc(0, '{"ok": true}'))
     out = json.loads(pc._handle_proton_calendar(
         {"action": "delete", "refs": ["abc123"], "onwards": True, "confirm": True}))
     argv = main_argv()
     expect("--yes" in argv and "--onwards" in argv, "confirmed delete: --yes + --onwards")
+    expect(argv.index("--yes") < argv.index("--"), "yes gate precedes -- separator")
 
     reset()
     out = json.loads(pc._handle_proton_calendar({"action": "delete", "refs": ["--yes"]}))

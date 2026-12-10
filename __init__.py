@@ -86,10 +86,6 @@ SCHEMA = {
                 "type": "string",
                 "description": "Calendar by name or ID ('list': all calendars when omitted; 'create': default calendar when omitted).",
             },
-            "keyword": {
-                "type": "string",
-                "description": "For 'list': matches title, location, description, organizer or invitees.",
-            },
             "limit": {
                 "type": "integer",
                 "description": "For 'list': max events to return.",
@@ -163,12 +159,21 @@ SCHEMA = {
 }
 
 
-def _gated(binary, argv, *, confirm: bool, what: str) -> str:
+def _gated(binary, argv, *, confirm: bool, what: str, gate_before: str | None = None) -> str:
+    # gate_before: argv token the gating flag must precede. The CLI treats
+    # everything after a "--" separator as positional, so a trailing
+    # --dry-run/--yes would be swallowed as an event ref — the gate flag goes
+    # in front of the separator, never behind it.
+    flag = "--yes" if confirm else "--dry-run"
+    if gate_before is not None and gate_before in argv:
+        argv = argv[:argv.index(gate_before)] + [flag] + argv[argv.index(gate_before):]
+    else:
+        argv = argv + [flag]
     if confirm:
-        result = C.run(binary, argv + ["--yes"])
+        result = C.run(binary, argv)
         return tool_result({"success": True, "applied": True,
                             "action": what, "result": result})
-    result = C.run(binary, argv + ["--dry-run"])
+    result = C.run(binary, argv)
     return tool_result({
         "success": True,
         "applied": False,
@@ -208,7 +213,6 @@ def _handle_proton_calendar(args: dict) -> str:
             _str_flag(argv, "--after", args.get("after"))
             _str_flag(argv, "--before", args.get("before"))
             _str_flag(argv, "--calendar", args.get("calendar"))
-            _str_flag(argv, "--keyword", args.get("keyword"))
             if args.get("limit") is not None:
                 argv.extend(["--limit", str(int(args["limit"]))])
             return tool_result({"success": True, "events": C.run(binary, argv)})
@@ -250,7 +254,7 @@ def _handle_proton_calendar(args: dict) -> str:
                 argv.append("--onwards")
             argv.extend(["--"] + [str(ref) for ref in refs])
             return _gated(binary, argv, confirm=bool(args.get("confirm")),
-                          what=f"delete {len(refs)} event(s)")
+                          what=f"delete {len(refs)} event(s)", gate_before="--")
         return tool_error(f"unknown action: {action}",
                           valid=["calendars", "list", "get", "create", "delete"])
     except ProtonError as exc:

@@ -58,8 +58,11 @@ def binary_path():
 
 
 def _spawn(argv, *, timeout=120):
-    # The single seam tests monkeypatch.
-    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    # The single seam tests monkeypatch. stdin is DEVNULL so any interactive
+    # prompt the CLI might raise becomes a clean EOF error instead of an
+    # indefinite hang on the hosting process's stdin.
+    return subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
+                          stdin=subprocess.DEVNULL)
 
 
 def detected_version(binary):
@@ -98,7 +101,10 @@ def run(binary, args, *, timeout=120):
     never swallowed, never guessed.
     """
     check_version(binary)
-    argv = [binary, *args, "--output", "json", "--no-input"]
+    # Global flags go BEFORE the subcommand: run() must never append flags
+    # after the caller's args, because a "--" separator in the args would
+    # turn every trailing flag into a positional argument.
+    argv = [binary, "--output", "json", "--no-input", *args]
     try:
         proc = _spawn(argv, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
