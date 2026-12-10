@@ -1,0 +1,8 @@
+name: proton_calendar
+version: 1.0.0
+description: "A Proton Calendar Hermes tool — calendar only (no mail/drive/contacts surface), hard-pinned to proton-cli 5.8.0 (any other CLI version is refused). Reads (calendars/list/get) are free; create/delete are structurally gated behind confirm=true and preview via --dry-run until then."
+author: pixel
+license: MIT
+kind: backend
+provides_tools:
+  - proton_calendar
